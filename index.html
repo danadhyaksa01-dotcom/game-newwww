@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="UTF-8">
+<title>Couple TicTacToe ❤️</title>
+
+<style>
+
+body{
+font-family:-apple-system,BlinkMacSystemFont;
+background:linear-gradient(135deg,#ff9ed6,#ffd6f2);
+height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+.container{
+background:white;
+padding:30px;
+border-radius:25px;
+box-shadow:0 10px 30px rgba(0,0,0,0.2);
+text-align:center;
+width:340px;
+}
+
+h1{
+margin-top:0;
+}
+
+#board{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:12px;
+margin:20px 0;
+}
+
+.cell{
+width:90px;
+height:90px;
+background:#f6f6f6;
+border-radius:18px;
+font-size:40px;
+display:flex;
+align-items:center;
+justify-content:center;
+cursor:pointer;
+transition:0.2s;
+}
+
+.cell:hover{
+background:#ffe6f3;
+}
+
+button{
+padding:10px 18px;
+border:none;
+border-radius:10px;
+background:#ff4da6;
+color:white;
+font-size:16px;
+cursor:pointer;
+}
+
+input{
+padding:10px;
+border-radius:10px;
+border:none;
+background:#f0f0f0;
+margin-bottom:10px;
+}
+
+.status{
+font-size:18px;
+margin-bottom:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>helloo ritaaa </h1>
+
+<div id="menu">
+
+<input id="room" placeholder="Room Code"><br>
+
+<button onclick="joinRoom()">Join Game</button>
+
+</div>
+
+<div id="game" style="display:none;">
+
+<div class="status" id="status">Waiting player...</div>
+
+<div id="board"></div>
+
+<button onclick="resetGame()">Reset</button>
+
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+
+/* FIREBASE CONFIG */
+const firebaseConfig = {
+  apiKey: "AIzaSyDB2AFO8ArGEMUhKtXL_2vcBNDCtm2LxWA",
+  authDomain: "tictactoe-df73e.firebaseapp.com",
+  databaseURL: "https://tictactoe-df73e-default-rtdb.firebaseio.com",
+  projectId: "tictactoe-df73e",
+  storageBucket: "tictactoe-df73e.appspot.com",
+  messagingSenderId: "462216744837",
+  appId: "1:462216744837:web:162ff4210da68611f5feec",
+  measurementId: "G-N46BC9THXJ"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let room="";
+let player="";
+let board=["","","","","","","","",""];
+let turn="X";
+let gameOver = false; // prevents playing after win/draw
+
+const boardDiv=document.getElementById("board");
+const status=document.getElementById("status");
+
+let cells=[];
+
+for(let i=0;i<9;i++){
+
+let cell=document.createElement("div");
+cell.className="cell";
+cell.onclick=()=>move(i);
+
+boardDiv.appendChild(cell);
+cells.push(cell);
+
+}
+
+/* JOIN ROOM */
+
+function joinRoom(){
+
+room=document.getElementById("room").value;
+
+if(room==="") return;
+
+document.getElementById("menu").style.display="none";
+document.getElementById("game").style.display="block";
+
+const roomRef=db.ref("rooms/"+room);
+
+roomRef.once("value",snap=>{
+
+if(!snap.exists()){
+
+player="X";
+
+roomRef.set({
+board:board,
+turn:"X",
+players:1
+});
+
+status.innerText="You are X. Waiting opponent...";
+
+}else{
+
+player="O";
+
+roomRef.update({
+players:2
+});
+
+status.innerText="You are O. Game start!";
+
+}
+
+});
+
+listenRoom();
+
+}
+
+/* LISTEN ROOM */
+
+function listenRoom(){
+
+db.ref("rooms/"+room).on("value",snap=>{
+
+let data=snap.val();
+
+if(!data) return;
+
+board=data.board;
+turn=data.turn;
+
+updateBoard();
+
+if(data.players<2){
+
+status.innerText="Waiting player...";
+
+}else{
+
+status.innerText="Turn: "+turn;
+
+}
+
+});
+
+}
+
+/* UPDATE UI */
+
+function updateBoard(){
+
+for(let i=0;i<9;i++){
+
+cells[i].innerText=board[i];
+
+}
+
+checkWinner();
+
+}
+
+/* MOVE */
+
+function move(i){
+  if (gameOver) return;
+  if(board[i]!="") return;
+  if(turn!==player) return;
+
+  board[i]=player;
+  turn=player==="X"?"O":"X";
+
+  db.ref("rooms/"+room).update({
+    board:board,
+    turn:turn
+  });
+}
+
+/* RESET */
+
+function resetGame(){
+  board=["","","","","","","","",""];
+  turn="X";
+  gameOver = false;
+  status.innerText = "Turn: " + turn;
+
+  db.ref("rooms/"+room).update({
+    board:board,
+    turn:turn
+  });
+}
+
+/* CHECK WIN */
+
+function checkWinner(){
+  const win=[
+    [0,1,2],
+    [3,4,5],
+    [6,7,8],
+    [0,3,6],
+    [1,4,7],
+    [2,5,8],
+    [0,4,8],
+    [2,4,6]
+  ];
+
+  for(let w of win){
+    let a=w[0], b=w[1], c=w[2];
+    if(board[a] && board[a]==board[b] && board[a]==board[c]){
+      status.innerText = board[a] + " wins ❤️";
+      gameOver = true;
+      return;
+    }
+  }
+
+  if(!board.includes("") && !gameOver){
+    status.innerText = "Draw 🤝";
+    gameOver = true;
+  }
+}
+
+</script>
+
+</body>
+</html>
